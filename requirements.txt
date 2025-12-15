@@ -1,0 +1,28 @@
+# CampusAutoLogin - 校园网智能自动登录系统
+# Python 3.10+ 依赖包
+
+# 核心功能依赖
+requests>=2.31.0          # HTTP请求库
+cryptography>=41.0.0      # 凭据加密存储
+
+# 网络监控
+watchdog>=3.0.0          # 文件系统监控
+netifaces>=0.11.0        # 网络接口信息
+
+# 配置管理
+pyyaml>=6.0              # YAML配置解析
+jsonschema>=4.19.0       # JSON配置校验
+
+# 日志与监控
+colorlog>=6.7.0          # 彩色日志输出
+
+# 开发与测试
+pytest>=7.4.0            # 单元测试框架
+pytest-cov>=4.1.0        # 测试覆盖率
+pytest-timeout>=2.1.0    # 测试超时控制
+bandit>=1.7.5            # 安全扫描工具
+black>=23.7.0            # 代码格式化
+flake8>=6.1.0            # 代码检查
+
+# Windows服务支持
+pywin32>=306; sys_platform == 'win32'  # Windows API支持

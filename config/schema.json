@@ -1,0 +1,173 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CampusAutoLogin Configuration Schema",
+  "type": "object",
+  "required": ["campus_network", "credentials", "network_monitor", "logging"],
+  "properties": {
+    "campus_network": {
+      "type": "object",
+      "required": ["portal_urls", "detection_url"],
+      "properties": {
+        "portal_urls": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "minItems": 1,
+          "description": "校园网Portal登录地址列表"
+        },
+        "detection_url": {
+          "type": "string",
+          "format": "uri",
+          "description": "网络连通性检测URL"
+        },
+        "detection_timeout": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30,
+          "default": 5,
+          "description": "检测超时时间(秒)"
+        },
+        "login_timeout": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 60,
+          "default": 10,
+          "description": "登录超时时间(秒)"
+        }
+      }
+    },
+    "credentials": {
+      "type": "object",
+      "required": ["username"],
+      "properties": {
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "description": "校园网账号"
+        },
+        "password_encrypted": {
+          "type": "string",
+          "description": "加密后的密码"
+        },
+        "encryption_key_path": {
+          "type": "string",
+          "default": "config/.key",
+          "description": "加密密钥存储路径"
+        }
+      }
+    },
+    "network_monitor": {
+      "type": "object",
+      "properties": {
+        "check_interval": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 300,
+          "default": 30,
+          "description": "网络检查间隔(秒)"
+        },
+        "offline_threshold": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 5,
+          "description": "判定离线的连续失败次数"
+        },
+        "retry_interval": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 60,
+          "default": 10,
+          "description": "重试间隔(秒)"
+        },
+        "max_retries": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 3,
+          "description": "最大重试次数"
+        }
+      }
+    },
+    "logging": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
+          "default": "INFO",
+          "description": "日志级别"
+        },
+        "log_file": {
+          "type": "string",
+          "default": "logs/campus_login.log",
+          "description": "日志文件路径"
+        },
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 1048576,
+          "default": 10485760,
+          "description": "单个日志文件最大字节数"
+        },
+        "backup_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "default": 5,
+          "description": "保留的日志备份数量"
+        },
+        "console_output": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否输出到控制台"
+        }
+      }
+    },
+    "security": {
+      "type": "object",
+      "properties": {
+        "memory_clear_enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否启用内存清理"
+        },
+        "session_persistence": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否保持会话持久化"
+        },
+        "session_file": {
+          "type": "string",
+          "default": "config/.session",
+          "description": "会话文件存储路径"
+        }
+      }
+    },
+    "performance": {
+      "type": "object",
+      "properties": {
+        "dns_cache_enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否启用DNS缓存"
+        },
+        "dns_cache_ttl": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 3600,
+          "default": 300,
+          "description": "DNS缓存生存时间(秒)"
+        },
+        "connection_pool_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "default": 5,
+          "description": "连接池大小"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,59 @@
+# 敏感文件
+config/.key
+config/.key.bak
+config/.session
+config/user.json
+
+# 日志文件
+logs/
+*.log
+
+# Python缓存
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# 虚拟环境
+venv/
+env/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 测试
+.pytest_cache/
+.coverage
+htmlcov/
+*.cover
+
+# 结果文件
+results/*.md
+results/*.pdf
+!results/.gitkeep
+
+# 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,41 @@
+{
+  "campus_network": {
+    "portal_base_domains": [
+      "portal.dhu.edu.cn",
+      "portal1.dhu.edu.cn",
+      "portal2.dhu.edu.cn"
+    ],
+    "portal_urls": [],
+    "detection_url": "http://1.2.3.4",
+    "detection_timeout": 5,
+    "login_timeout": 10
+  },
+  "credentials": {
+    "username": "1252055",
+    "password_encrypted": "gAAAAABpP7wyVwQS-4DbyyCgwOI4uBNqUnF5l5WlimPrz0vBUe8zfhe8eEjFZ2LeTrM8BmDJCV-6GKNom53Vnhy01oGiUsl89w==",
+    "encryption_key_path": "config/.key"
+  },
+  "network_monitor": {
+    "check_interval": 30,
+    "offline_threshold": 5,
+    "retry_interval": 10,
+    "max_retries": 3
+  },
+  "logging": {
+    "level": "INFO",
+    "log_file": "logs/campus_login.log",
+    "max_bytes": 10485760,
+    "backup_count": 5,
+    "console_output": true
+  },
+  "security": {
+    "memory_clear_enabled": true,
+    "session_persistence": true,
+    "session_file": "config/.session"
+  },
+  "performance": {
+    "dns_cache_enabled": true,
+    "dns_cache_ttl": 300,
+    "connection_pool_size": 5
+  }
+}
