@@ -15,6 +15,8 @@ from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 import logging
 
+from network_utils import NetworkChecker
+
 
 class CampusAuthenticator:
     """校园网认证器"""
@@ -24,6 +26,7 @@ class CampusAuthenticator:
         username: str,
         password: str,
         portal_url: str,
+        redirect_url: Optional[str] = None,
         timeout: int = 10,
         session_file: str = "config/.session",
     ):
@@ -34,15 +37,20 @@ class CampusAuthenticator:
             username: 用户名
             password: 密码
             portal_url: Portal登录地址
+            redirect_url: 重定向URL（switch_hmsj.php?带参数）
             timeout: 请求超时时间
             session_file: 会话持久化文件路径
         """
         self.username = username
         self.password = password
         self.portal_url = portal_url
+        self.redirect_url = redirect_url
         self.timeout = timeout
         self.session_file = Path(session_file)
         self.logger = logging.getLogger(__name__)
+        
+        # 初始化网络检测工具
+        self.network_checker = NetworkChecker(timeout=timeout)
 
         # 创建Session对象
         self.session = requests.Session()
@@ -248,16 +256,29 @@ class CampusAuthenticator:
                 self.logger.info("Already online, skip login POST")
                 return True
 
-            # 2. 访问 Login.html 获取 PHPSESSID（如果没有的话）
-            self.logger.debug(f"Accessing login page: {self.portal_url}")
-            resp_login = self.session.get(
-                self.portal_url,
-                timeout=self.timeout,
-                allow_redirects=True,
-            )
+            # 2. 访问重定向URL或Login.html，获取PHPSESSID和建立会话
+            if self.redirect_url:
+                # 优先访问 redirect_url (switch_hmsj.php?...)
+                self.logger.debug(f"Accessing redirect URL: {self.redirect_url}")
+                resp_login = self.session.get(
+                    self.redirect_url,
+                    timeout=self.timeout,
+                    allow_redirects=True,
+                )
+                referer_url = self.redirect_url  # Referer 用重定向URL
+            else:
+                # 降级：直接访问 Login.html
+                self.logger.debug(f"Accessing login page: {self.portal_url}")
+                resp_login = self.session.get(
+                    self.portal_url,
+                    timeout=self.timeout,
+                    allow_redirects=True,
+                )
+                referer_url = resp_login.url  # Referer 用最终URL
             
-            final_login_url = resp_login.url
-            parsed = urlparse(final_login_url)
+            # 解析域名
+            login_url_with_query = resp_login.url
+            parsed = urlparse(login_url_with_query)
             domain = parsed.netloc
             
             # 检查 PHPSESSID
@@ -270,7 +291,7 @@ class CampusAuthenticator:
             self.session.cookies.set("myusername", self.username, domain=domain)
             self.session.cookies.set("pwd", self.password, domain=domain)
 
-            # 4. 构造 POST /post.php 请求
+            # 4. 构造 POST 请求地址：使用根路径 /post.php
             post_url = f"{parsed.scheme}://{parsed.netloc}/post.php"
             
             # 表单数据（按抓包：username/password/savePWD=on）
@@ -282,7 +303,7 @@ class CampusAuthenticator:
 
             self.logger.info(f"Logging in: {self.username}@{post_url}")
 
-            # 5. 发送 POST 请求（完全按照抓包的请求头）
+            # 5. 发送 POST 请求（Referer 使用重定向URL，带switchip/ip/url参数）
             resp_post = self.session.post(
                 post_url,
                 data=login_data,
@@ -291,7 +312,7 @@ class CampusAuthenticator:
                 headers={
                     "Content-Type": "application/x-www-form-urlencoded",
                     "Origin": f"{parsed.scheme}://{parsed.netloc}",
-                    "Referer": final_login_url,
+                    "Referer": referer_url,  # 使用 switch_hmsj.php?带参数的URL
                     "Cache-Control": "max-age=0",
                 },
             )
@@ -328,11 +349,13 @@ class CampusAuthenticator:
                 
                 # A2: 跳转到 switch.php?p=login&error=用户已在线 -> 已在线，也是成功
                 elif "switch.php?p=login" in location and "error" in location:
-                    # 检查是否为"用户已在线"（可能是URL编码或乱码形式）
+                    # 检查是否为"用户已在线"（可能是URL编码、正常中文或乱码形式）
+                    lower_location = location.lower()
                     if ("%E7%94%A8%E6%88%B7%E5%B7%B2%E5%9C%A8%E7%BA%BF" in location 
                         or "用户已在线" in location
-                        or "already" in location.lower()):
-                        self.logger.info("Login success: user already online")
+                        or "ç¨æ·å·²å¨çº¿" in location
+                        or "already" in lower_location):
+                        self.logger.debug("User already online, silent monitoring mode")
                         self._save_session()
                         return True
                     else:
@@ -348,7 +371,15 @@ class CampusAuthenticator:
                 text = resp_post.text
                 text_lower = text.lower()
                 
-                self.logger.debug(f"Login response body preview: {text[:200]}")
+                # 增强调试输出：显示更多响应内容
+                self.logger.debug(f"Login response body (first 500 chars): {text[:500]}")
+                
+                # 打印当前 cookie 信息用于调试
+                current_cookies = dict(self.session.cookies)
+                if current_cookies:
+                    self.logger.debug(f"Current cookies: {current_cookies}")
+                else:
+                    self.logger.debug("No cookies set")
                 
                 # 检查成功标识
                 success_indicators = [
@@ -377,11 +408,18 @@ class CampusAuthenticator:
                 
                 for error in error_indicators:
                     if error in text or error in text_lower:
-                        self.logger.error(f"Login failed: {error}")
+                        # 在 no_session_found 错误时特别打印 cookie 信息
+                        if error == "no_session_found":
+                            self.logger.error(f"Login failed: {error}")
+                            self.logger.error(f"Cookies when no_session_found: {current_cookies}")
+                            self.logger.error(f"Response headers: {dict(resp_post.headers)}")
+                        else:
+                            self.logger.error(f"Login failed: {error}")
                         return False
                 
                 # 无法判断，返回失败
                 self.logger.warning("Cannot determine login status from response")
+                self.logger.warning(f"Full response text: {text}")
                 return False
 
             # 情况C：其他状态码
@@ -438,28 +476,8 @@ class CampusAuthenticator:
         Returns:
             是否在线
         """
-        try:
-            response = self.session.get(
-                test_url,
-                timeout=5,
-                allow_redirects=False,
-            )
-
-            # 如果能正常访问，说明已登录
-            if response.status_code == 200:
-                self.logger.debug("Network status: online")
-                return True
-
-            # 如果被重定向到Portal，说明未登录
-            if response.status_code in [301, 302, 303, 307, 308]:
-                self.logger.debug("Network status: offline (need login)")
-                return False
-
-        except Exception as e:
-            self.logger.debug(f"Network status check failed: {e}")
-            return False
-
-        return False
+        # 使用统一的网络检测工具
+        return self.network_checker.check_external_website(test_url)
 
     def logout(self) -> bool:
         """

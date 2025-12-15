@@ -56,7 +56,7 @@ python main.py
 ```plaintext
 1. Portal检测 (http://1.2.3.4 触发重定向)
    ↓
-2. 提取动态Portal URL (portal0/1/2, page/2/11)
+2. 提取动态Portal URL (portal/1/2, page/2/11)
    ↓
 3. 访问 Login.html (获取PHPSESSID)
    ↓

@@ -90,9 +90,10 @@ class CampusAutoLogin:
         file_handler.setFormatter(file_formatter)
         logger.addHandler(file_handler)
 
-        # 控制台处理器（彩色输出）
+        # 控制台处理器（彩色输出）- 只显示 WARNING 及以上级别
         if console_output:
             console_handler = logging.StreamHandler()
+            console_handler.setLevel(logging.WARNING)  # 控制台只显示警告和错误
             console_formatter = colorlog.ColoredFormatter(
                 "%(log_color)s%(asctime)s - %(name)s - %(levelname)s - %(message)s",
                 datefmt="%H:%M:%S",
@@ -114,12 +115,12 @@ class CampusAutoLogin:
         self.logger.info("=" * 50)
 
         # 1. 安全管理器
-        self.logger.info("Initializing security manager...")
+        # self.logger.info("Initializing security manager...")
         key_path = self.config["credentials"]["encryption_key_path"]
         self.security_manager = SecurityManager(key_path)
 
         # 2. Portal检测器
-        self.logger.info("Initializing Portal detector...")
+        # self.logger.info("Initializing Portal detector...")
         campus_config = self.config["campus_network"]
         self.portal_detector = PortalDetector(
             portal_urls=campus_config.get("portal_urls", []),
@@ -143,10 +144,10 @@ class CampusAutoLogin:
         password = self.security_manager.decrypt_password(encrypted_password)
 
         # 4. 认证器（稍后在检测到Portal后初始化）
-        self.logger.info("Authenticator will be initialized after Portal detection")
+        # self.logger.info("Authenticator will be initialized after Portal detection")
 
         # 5. 网络监控器
-        self.logger.info("Initializing network monitor...")
+        # self.logger.info("Initializing network monitor...")
         monitor_config = self.config["network_monitor"]
         self.network_watcher = NetworkWatcher(
             check_interval=monitor_config["check_interval"],
@@ -169,7 +170,14 @@ class CampusAutoLogin:
     def _on_network_offline(self):
         """网络离线回调"""
         self.logger.warning("⚠️ Network offline, attempting reconnection...")
-        self._perform_login()
+        success = self._perform_login()
+        
+        if success:
+            self.logger.info("="*60)
+            self.logger.info("✅ AUTO-RECONNECTION SUCCESSFUL")
+            self.logger.info("Network has been restored and login completed successfully")
+            self.logger.info("Resuming normal network monitoring...")
+            self.logger.info("="*60)
 
     def _on_network_online(self):
         """网络恢复回调"""
@@ -194,10 +202,19 @@ class CampusAutoLogin:
             # 2. 创建或更新认证器
             if not self.authenticator or self.authenticator.portal_url != portal_url:
                 self.logger.info(f"Using Portal: {portal_url}")
+                
+                # 调试：打印重定向URL
+                redirect_url = getattr(self.portal_detector, 'last_redirect_url', None)
+                if redirect_url:
+                    self.logger.info(f"Redirect URL from 1.2.3.4: {redirect_url}")
+                else:
+                    self.logger.warning("No redirect URL found")
+                
                 self.authenticator = CampusAuthenticator(
                     username=self._username,
                     password=self._password,
                     portal_url=portal_url,
+                    redirect_url=redirect_url,
                     timeout=self.config["campus_network"].get("login_timeout", 10),
                     session_file=self.config["security"]["session_file"],
                 )

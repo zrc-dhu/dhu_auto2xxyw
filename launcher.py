@@ -13,11 +13,13 @@ from getpass import getpass
 if getattr(sys, 'frozen', False):
     # 如果是打包后的exe
     application_path = Path(sys.executable).parent
+    # exe 模式下，所有模块都已经打包在一起，不需要额外添加路径
 else:
-    # 如果是Python脚本运行
-    application_path = Path(__file__).parent.parent
+    # 如果是Python脚本运行（launcher.py在根目录）
+    application_path = Path(__file__).parent
+    # 添加src目录到Python路径
+    sys.path.insert(0, str(application_path / "src"))
 
-sys.path.insert(0, str(application_path / "src"))
 os.chdir(application_path)
 
 from security import SecurityManager
@@ -40,7 +42,7 @@ def create_default_config():
         "campus_network": {
             "portal_urls": [],
             "portal_base_domains": [
-                "portal0.dhu.edu.cn",
+                "portal.dhu.edu.cn",
                 "portal1.dhu.edu.cn",
                 "portal2.dhu.edu.cn"
             ],

@@ -31,11 +31,14 @@ def build():
     
     # PyInstaller参数
     PyInstaller.__main__.run([
-        'src/launcher.py',                  # 统一启动器入口（集成初始化+主程序）
+        'launcher.py',                      # 统一启动器入口（集成初始化+主程序）
         '--name=DHU_AutoLogin',             # 可执行文件名称
         '--onefile',                        # 打包成单个文件
         '--console',                        # 显示控制台窗口（方便查看日志）
         '--icon=NONE',                      # 图标（可选）
+        
+        # 添加src目录到模块搜索路径
+        '--paths=src',
         
         # 不再打包config文件，程序会自动创建
         # '--add-data=config/default.json;config',
@@ -63,22 +66,6 @@ def build():
     
     print("\n" + "="*60)
     print("Build completed!")
-    print("="*60)
-    print(f"Executable location: {Path('dist/DHU_AutoLogin.exe').absolute()}")
-    print("\nUsage:")
-    print("1. First run: dist\\DHU_AutoLogin.exe")
-    print("   → Auto-create default config")
-    print("   → Run initialization wizard")
-    print("   → Start service")
-    print()
-    print("2. Subsequent runs: dist\\DHU_AutoLogin.exe")
-    print("   → Auto-start service")
-    print("\nFeatures:")
-    print("✅ No Python environment required")
-    print("✅ Auto-create configuration on first run")
-    print("✅ Auto initialization wizard")
-    print("✅ Standalone exe file (~15MB)")
-    print("="*60)
-
+    print("\n" + "="*60)
 if __name__ == '__main__':
     build()

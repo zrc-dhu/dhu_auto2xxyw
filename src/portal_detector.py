@@ -13,6 +13,8 @@ from typing import List, Optional, Dict, Tuple
 from urllib.parse import urlparse, parse_qs
 import logging
 
+from network_utils import NetworkChecker
+
 
 class PortalDetector:
     """校园网Portal动态检测器"""
@@ -29,7 +31,7 @@ class PortalDetector:
 
         Args:
             portal_urls: Portal地址列表（可为空，将从重定向中动态获取）
-            portal_base_domains: Portal基础域名列表（如portal0/1/2.dhu.edu.cn）
+            portal_base_domains: Portal基础域名列表（如portal/1/2.dhu.edu.cn）
             detection_url: 用于检测网络连通性的URL
             timeout: 请求超时时间(秒)
         """
@@ -38,6 +40,9 @@ class PortalDetector:
         self.detection_url = detection_url
         self.timeout = timeout
         self.logger = logging.getLogger(__name__)
+        
+        # 初始化网络检测工具
+        self.network_checker = NetworkChecker(timeout=timeout)
 
         # Portal评分数据
         self.portal_scores: Dict[str, Dict] = {
@@ -47,6 +52,9 @@ class PortalDetector:
         
         # 动态发现的Portal地址缓存
         self.discovered_portals: List[str] = []
+        
+        # 保存最近一次的重定向URL（switch_hmsj.php?带参数）
+        self.last_redirect_url: Optional[str] = None
 
     def detect_captive_portal(self) -> Tuple[bool, Optional[str]]:
         """
@@ -66,6 +74,7 @@ class PortalDetector:
             # 检查是否被重定向到Portal页面
             if response.status_code in [301, 302, 303, 307, 308]:
                 redirect_url = response.headers.get("Location", "")
+                self.last_redirect_url = redirect_url  # 保存原始重定向URL
                 self.logger.info(f"Portal redirect detected: {redirect_url}")
                 return True, redirect_url
 
@@ -75,7 +84,16 @@ class PortalDetector:
                 return False, None
 
         except requests.RequestException as e:
-            self.logger.error(f"Network detection failed: {e}")
+            # 简化错误提示，只显示关键信息
+            self.logger.error(f"Cannot connect to {self.detection_url}")
+            
+            # 使用统一的网络诊断
+            diagnosis = self.network_checker.diagnose_network(self.detection_url)
+            if "No internet" in diagnosis:
+                self.logger.error(diagnosis)
+            else:
+                self.logger.warning(diagnosis)
+            
             return True, None
 
         return False, None

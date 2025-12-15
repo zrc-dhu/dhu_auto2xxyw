@@ -13,6 +13,8 @@ from typing import Callable, Optional, List
 from enum import Enum
 import logging
 
+from network_utils import NetworkChecker
+
 
 class NetworkStatus(Enum):
     """网络状态枚举"""
@@ -47,6 +49,9 @@ class NetworkWatcher:
         self.on_online_callback = on_online_callback
 
         self.logger = logging.getLogger(__name__)
+        
+        # 初始化网络检测工具
+        self.network_checker = NetworkChecker(timeout=5)
 
         # 状态变量
         self.current_status = NetworkStatus.UNKNOWN
@@ -61,38 +66,18 @@ class NetworkWatcher:
 
     def check_connectivity(self, test_urls: Optional[List[str]] = None) -> bool:
         """
-        检查网络连通性
+        检查校园网连通性
+        使用与 portal_detector.py 相同的逻辑：只有访问 1.2.3.4 返回200才算是校园网连接成功
 
         Args:
-            test_urls: 测试URL列表
+            test_urls: 测试URL列表（保留参数兼容性，但优先使用校园网专用检测）
 
         Returns:
-            是否在线
+            是否在线（校园网连接成功）
         """
-        import requests
-
-        if test_urls is None:
-            test_urls = [
-                "http://www.msftconnecttest.com/connecttest.txt",
-                "http://www.baidu.com",
-                "http://www.google.com",
-            ]
-
-        # 尝试所有测试URL，只要有一个成功就认为在线
-        for url in test_urls:
-            try:
-                response = requests.get(url, timeout=5, allow_redirects=False)
-
-                # 如果返回200或被重定向，说明网络可达
-                if response.status_code in [200, 301, 302, 303, 307, 308]:
-                    self.logger.debug(f"网络检测成功: {url}")
-                    return True
-
-            except requests.RequestException:
-                continue
-
-        self.logger.debug("所有网络检测失败")
-        return False
+        # 使用统一的网络检测工具
+        is_online, status_code = self.network_checker.check_campus_network("http://1.2.3.4")
+        return is_online
 
     def _update_adaptive_interval(self, is_online: bool):
         """
@@ -112,7 +97,7 @@ class NetworkWatcher:
                 self.adaptive_interval * 0.5, self.min_interval
             )
 
-        self.logger.debug(f"自适应间隔调整为: {self.adaptive_interval:.1f}秒")
+        self.logger.debug(f"Adaptive interval adjusted to: {self.adaptive_interval:.1f}s")
 
     def _handle_status_change(self, new_status: NetworkStatus):
         """
@@ -127,24 +112,24 @@ class NetworkWatcher:
         old_status = self.current_status
         self.current_status = new_status
 
-        self.logger.info(f"网络状态变化: {old_status.value} -> {new_status.value}")
+        self.logger.info(f"Network status changed: {old_status.value} -> {new_status.value}")
 
         # 触发回调
         if new_status == NetworkStatus.OFFLINE and self.on_offline_callback:
             try:
                 self.on_offline_callback()
             except Exception as e:
-                self.logger.error(f"离线回调执行失败: {e}")
+                self.logger.error(f"Offline callback failed: {e}")
 
         elif new_status == NetworkStatus.ONLINE and self.on_online_callback:
             try:
                 self.on_online_callback()
             except Exception as e:
-                self.logger.error(f"在线回调执行失败: {e}")
+                self.logger.error(f"Online callback failed: {e}")
 
     def _monitor_loop(self):
         """监控循环"""
-        self.logger.info("网络监控已启动")
+        self.logger.info("Network monitoring started")
 
         while self.is_running:
             try:
@@ -163,9 +148,17 @@ class NetworkWatcher:
                 else:
                     # 网络异常
                     self.consecutive_failures += 1
-                    self.logger.warning(
-                        f"网络检测失败 ({self.consecutive_failures}/{self.offline_threshold})"
-                    )
+                    
+                    # 只在达到离线阈值时才记录，避免频繁输出
+                    if self.consecutive_failures == self.offline_threshold:
+                        self.logger.warning(
+                            f"Network check failed {self.consecutive_failures} times, marking as offline"
+                        )
+                    elif self.consecutive_failures < self.offline_threshold:
+                        # 还未达到离线阈值，使用 DEBUG 级别
+                        self.logger.debug(
+                            f"Network check failed ({self.consecutive_failures}/{self.offline_threshold})"
+                        )
 
                     # 达到离线阈值
                     if self.consecutive_failures >= self.offline_threshold:
@@ -178,15 +171,15 @@ class NetworkWatcher:
                 time.sleep(self.adaptive_interval)
 
             except Exception as e:
-                self.logger.error(f"监控循环异常: {e}")
+                self.logger.error(f"Monitor loop exception: {e}")
                 time.sleep(self.check_interval)
 
-        self.logger.info("网络监控已停止")
+        self.logger.info("Network monitoring stopped")
 
     def start(self):
         """启动网络监控"""
         if self.is_running:
-            self.logger.warning("网络监控已在运行")
+            self.logger.warning("Network monitoring already running")
             return
 
         self.is_running = True
@@ -195,12 +188,12 @@ class NetworkWatcher:
         )
         self._monitor_thread.start()
 
-        self.logger.info("网络监控线程已启动")
+        self.logger.info("Network monitoring thread started")
 
     def stop(self):
         """停止网络监控"""
         if not self.is_running:
-            self.logger.warning("网络监控未运行")
+            self.logger.warning("Network monitoring not running")
             return
 
         self.is_running = False
@@ -208,7 +201,7 @@ class NetworkWatcher:
         if self._monitor_thread:
             self._monitor_thread.join(timeout=10)
 
-        self.logger.info("网络监控已停止")
+        self.logger.info("Network monitoring stopped")
 
     def get_status(self) -> NetworkStatus:
         """
