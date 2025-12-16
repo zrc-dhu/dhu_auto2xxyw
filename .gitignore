@@ -1,8 +1,6 @@
 # 敏感文件
-config/.key
-config/.key.bak
-config/.session
-config/user.json
+config/
+
 
 # 构建文件
 
