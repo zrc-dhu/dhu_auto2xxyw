@@ -4,6 +4,11 @@ config/.key.bak
 config/.session
 config/user.json
 
+# 构建文件
+
+# 测试文件
+tests/
+
 # 日志文件
 logs/
 *.log
@@ -16,7 +21,6 @@ __pycache__/
 .Python
 build/
 develop-eggs/
-deploy/
 downloads/
 eggs/
 .eggs/
