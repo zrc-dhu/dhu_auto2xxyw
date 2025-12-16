@@ -11,8 +11,8 @@
     "login_timeout": 10
   },
   "credentials": {
-    "username": "1252055",
-    "password_encrypted": "gAAAAABpP7wyVwQS-4DbyyCgwOI4uBNqUnF5l5WlimPrz0vBUe8zfhe8eEjFZ2LeTrM8BmDJCV-6GKNom53Vnhy01oGiUsl89w==",
+    "username": "your_username",
+    "password_encrypted": "encrypted_password_here",
     "encryption_key_path": "config/.key"
   },
   "network_monitor": {

@@ -1,11 +1,12 @@
 # 敏感文件
-config/
+config/*
 
 
 # 构建文件
 
 # 测试文件
 tests/
+test_*/
 
 # 日志文件
 logs/
@@ -45,7 +46,6 @@ ENV/
 *~
 
 # 测试
-tests/
 .pytest_cache/
 .coverage
 htmlcov/

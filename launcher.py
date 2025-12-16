@@ -87,7 +87,9 @@ def check_initialized():
                 config = json.load(f)
             username = config.get("credentials", {}).get("username", "")
             password_encrypted = config.get("credentials", {}).get("password_encrypted", "")
-            return bool(username and password_encrypted)
+            # 排除占位符
+            if username and password_encrypted and username != "your_username" and password_encrypted != "encrypted_password_here":
+                return True
         except:
             pass
     
@@ -103,7 +105,10 @@ def check_initialized():
         username = config.get("credentials", {}).get("username", "")
         password_encrypted = config.get("credentials", {}).get("password_encrypted", "")
         
-        return bool(username and password_encrypted)
+        # 排除占位符,default.json 不应该包含真实凭据
+        if username and password_encrypted and username != "your_username" and password_encrypted != "encrypted_password_here":
+            return True
+        return False
     except:
         return False
 
