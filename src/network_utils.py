@@ -5,9 +5,10 @@
 
 import subprocess
 import platform
-import requests
-import logging
-from typing import Tuple
+from typing import Tuple, Optional, Any
+
+from common.logger_factory import LoggerFactory
+from common.network_client import BaseNetworkClient
 
 
 class NetworkChecker:
@@ -21,7 +22,8 @@ class NetworkChecker:
             timeout: 请求超时时间(秒)
         """
         self.timeout = timeout
-        self.logger = logging.getLogger(__name__)
+        self.logger = LoggerFactory.get_logger(__name__)
+        self.client = BaseNetworkClient(timeout=timeout, logger=self.logger)
     
     def check_internet(self) -> bool:
         """
@@ -66,10 +68,10 @@ class NetworkChecker:
             - (False, 0): 无法连接
         """
         try:
-            response = requests.get(
+            response = self.client.get(
                 detection_url,
-                timeout=self.timeout,
                 allow_redirects=False,
+                proxies={"http": None, "https": None}  # 禁用代理，直连校园网
             )
             
             # 只有返回200才算是校园网连接成功
@@ -81,26 +83,38 @@ class NetworkChecker:
                 self.logger.debug(f"Login required: {detection_url} returned {response.status_code}")
                 return False, response.status_code
                 
-        except requests.RequestException as e:
+        except Exception as e:
             self.logger.debug(f"Cannot access {detection_url}: {e}")
             return False, 0
     
-    def check_external_website(self, test_url: str = "http://www.baidu.com") -> bool:
+    def check_external_website(
+        self, 
+        test_url: str = "http://www.baidu.com",
+        session: Optional[Any] = None  # requests.Session对象
+    ) -> bool:
         """
         检测外部网站是否可访问（用于验证登录后的网络状态）
         
         Args:
             test_url: 测试URL
+            session: 可选的 requests.Session 对象（如果需要携带 cookie）
             
         Returns:
             是否可访问
         """
         try:
-            response = requests.get(
-                test_url,
-                timeout=self.timeout,
-                allow_redirects=False,
-            )
+            # 使用提供的 session 或统一网络客户端
+            if session:
+                response = session.get(
+                    test_url,
+                    timeout=self.timeout,
+                    allow_redirects=False,
+                )
+            else:
+                response = self.client.get(
+                    test_url,
+                    allow_redirects=False,
+                )
             
             # 如果能正常访问，说明已登录
             if response.status_code == 200:

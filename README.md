@@ -24,13 +24,13 @@
 1. **下载可执行文件**
    ```bash
    # 直接使用打包好的exe文件
-   dist/DHU_AutoLogin.exe
+   deploy/DHU_AutoLogin.exe
    ```
 
 2. **运行程序**
    ```bash
    # 双击或命令行运行
-   dist\DHU_AutoLogin.exe
+   deploy\DHU_AutoLogin.exe
    ```
 
 3. **首次配置**（自动触发）
@@ -121,7 +121,7 @@ auto2xyw/
 ├── build/                        # 构建临时文件（自动生成）
 │   └── DHU_AutoLogin/           # PyInstaller构建产物
 │
-├── dist/                         # 发布目录（自动生成）
+├── deploy/                         # 发布目录（自动生成）
 │   ├── DHU_AutoLogin.exe        # 可执行文件 ⭐
 │   ├── config/                  # 运行时配置
 │   └── logs/                    # 运行日志
@@ -149,7 +149,7 @@ auto2xyw/
 | `config/default.json` | 默认配置 | 首次运行时的模板配置 |
 | `config/schema.json` | 配置规范 | JSON Schema校验规则 |
 | `build_exe.py` | 打包脚本 | 使用PyInstaller打包成exe |
-| `dist/DHU_AutoLogin.exe` | 可执行文件 | 无需Python环境即可运行 |
+| `deploy/DHU_AutoLogin.exe` | 可执行文件 | 无需Python环境即可运行 |
 
 ## 📊 技术实现
 
@@ -236,7 +236,7 @@ auto2xyw/
 ### 场景1：宿舍个人电脑
 ```bash
 # 1. 首次运行配置账号
-dist\DHU_AutoLogin.exe
+deploy\DHU_AutoLogin.exe
 
 # 2. 后台持续运行，自动处理断网
 # 3. 开机自启动（可选）
@@ -308,7 +308,7 @@ pip install pyinstaller
 python build_exe.py
 
 # 3. 查看输出
-# dist/DHU_AutoLogin.exe  ← 单文件可执行程序
+# deploy/DHU_AutoLogin.exe  ← 单文件可执行程序
 ```
 
 ### 配置文件说明
@@ -402,7 +402,7 @@ python build_exe.py
 del config\user_config.json
 
 # 重新运行exe，会自动进入初始化
-dist\DHU_AutoLogin.exe
+deploy\DHU_AutoLogin.exe
 ```
 
 ### Q3: 提示 "Login failed" 或 "no_session_found"
@@ -459,7 +459,7 @@ logs/campus_login.log
 ```bash
 # 1. 关闭运行中的程序（Ctrl+C 或关闭窗口）
 # 2. 删除以下文件/文件夹
-dist/DHU_AutoLogin.exe
+deploy/DHU_AutoLogin.exe
 config/
 logs/
 # 3. 如果设置了开机自启，删除启动文件夹中的快捷方式

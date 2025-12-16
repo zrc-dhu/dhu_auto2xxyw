@@ -11,7 +11,8 @@ import gc
 from typing import Optional
 from cryptography.fernet import Fernet
 from pathlib import Path
-import logging
+
+from common.logger_factory import LoggerFactory
 
 
 class SecurityManager:
@@ -25,7 +26,7 @@ class SecurityManager:
             key_path: 加密密钥文件路径
         """
         self.key_path = Path(key_path)
-        self.logger = logging.getLogger(__name__)
+        self.logger = LoggerFactory.get_logger(__name__)
         self._cipher: Optional[Fernet] = None
         self._ensure_key_exists()
 

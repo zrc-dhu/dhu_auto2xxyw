@@ -7,12 +7,11 @@
 4. Portal URL评分系统
 """
 
-import requests
 import time
 from typing import List, Optional, Dict, Tuple
-from urllib.parse import urlparse, parse_qs
-import logging
+from urllib.parse import urlparse
 
+from common import BaseNetworkClient, LoggerFactory, handle_network_errors
 from network_utils import NetworkChecker
 
 
@@ -39,7 +38,12 @@ class PortalDetector:
         self.portal_base_domains = portal_base_domains if portal_base_domains else []
         self.detection_url = detection_url
         self.timeout = timeout
-        self.logger = logging.getLogger(__name__)
+        
+        # 使用统一日志工厂
+        self.logger = LoggerFactory.get_logger(__name__)
+        
+        # 使用统一网络客户端
+        self.client = BaseNetworkClient(timeout=timeout, logger=self.logger)
         
         # 初始化网络检测工具
         self.network_checker = NetworkChecker(timeout=timeout)
@@ -60,43 +64,37 @@ class PortalDetector:
         """
         检测是否处于Captive Portal环境
         使用简单HTTP地址触发Portal重定向（符合校园网官方建议）
+        
+        注意：此方法不使用重试装饰器，因为网络检测应该快速返回结果
 
         Returns:
             (是否需要登录, Portal重定向URL)
         """
         try:
-            response = requests.get(
+            response = self.client.get(
                 self.detection_url,
-                timeout=self.timeout,
                 allow_redirects=False,
+                proxies={"http": None, "https": None},  # 禁用代理，直连校园网
             )
 
             # 检查是否被重定向到Portal页面
             if response.status_code in [301, 302, 303, 307, 308]:
                 redirect_url = response.headers.get("Location", "")
                 self.last_redirect_url = redirect_url  # 保存原始重定向URL
-                self.logger.info(f"Portal redirect detected: {redirect_url}")
+                self.logger.debug(f"Portal redirect detected: {redirect_url}")
                 return True, redirect_url
 
             # 对于1.2.3.4这样的地址，任何非重定向响应都认为已登录
             if response.status_code == 200:
-                self.logger.info("Network connected, no login required")
+                self.logger.debug("Network already connected, no login required")
                 return False, None
-
-        except requests.RequestException as e:
-            # 简化错误提示，只显示关键信息
-            self.logger.error(f"Cannot connect to {self.detection_url}")
             
-            # 使用统一的网络诊断
-            diagnosis = self.network_checker.diagnose_network(self.detection_url)
-            if "No internet" in diagnosis:
-                self.logger.error(diagnosis)
-            else:
-                self.logger.warning(diagnosis)
+            return False, None
             
-            return True, None
-
-        return False, None
+        except Exception as e:
+            # 超时或其他网络错误可能意味着完全断网
+            self.logger.debug(f"Detection failed: {e}")
+            return False, None
 
     def extract_portal_from_redirect(self, redirect_url: str) -> Optional[str]:
         """
@@ -125,11 +123,7 @@ class PortalDetector:
                     self.logger.debug(f"Following redirect chain from {redirect_url}")
                     try:
                         # 跟随重定向链，获取最终的Login.html
-                        response = requests.get(
-                            redirect_url,
-                            timeout=self.timeout,
-                            allow_redirects=True,
-                        )
+                        response = self.client.get(redirect_url, allow_redirects=True)
                         final_url = response.url
                         final_parsed = urlparse(final_url)
                         
@@ -152,7 +146,7 @@ class PortalDetector:
                 # 添加到发现列表
                 if portal_url not in self.discovered_portals:
                     self.discovered_portals.append(portal_url)
-                    self.logger.info(f"Discovered new Portal URL: {portal_url}")
+                    self.logger.debug(f"Discovered new Portal URL: {portal_url}")
                     
                     # 初始化评分
                     if portal_url not in self.portal_scores:
@@ -176,6 +170,8 @@ class PortalDetector:
     def test_portal_availability(self, portal_url: str) -> Tuple[bool, float]:
         """
         测试Portal地址的可用性
+        
+        注意：此方法也不使用重试装饰器，由调用方决定是否重试
 
         Args:
             portal_url: Portal地址
@@ -183,28 +179,21 @@ class PortalDetector:
         Returns:
             (是否可用, 响应时间)
         """
-        start_time = time.time()
         try:
-            response = requests.get(
-                portal_url,
-                timeout=self.timeout,
-                allow_redirects=True,
-            )
+            start_time = time.time()
+            response = self.client.get(portal_url, allow_redirects=True)
             response_time = time.time() - start_time
 
             if response.status_code == 200:
-                self.logger.debug(f"Portal {portal_url} 可用，响应时间: {response_time:.2f}s")
+                self.logger.debug(f"Portal {portal_url} available, response time: {response_time:.2f}s")
                 return True, response_time
             else:
-                self.logger.warning(
-                    f"Portal {portal_url} 返回状态码: {response.status_code}"
-                )
+                self.logger.debug(f"Portal {portal_url} returned status: {response.status_code}")
                 return False, response_time
-
-        except requests.RequestException as e:
-            response_time = time.time() - start_time
-            self.logger.error(f"Portal {portal_url} 不可用: {e}")
-            return False, response_time
+        
+        except Exception as e:
+            self.logger.debug(f"Portal {portal_url} unavailable: {e}")
+            return False, 999.0
 
     def update_portal_score(self, portal_url: str, success: bool, response_time: float):
         """
@@ -275,12 +264,12 @@ class PortalDetector:
         Returns:
             可用的Portal地址
         """
-        self.logger.info("Starting Portal detection...")
+        self.logger.debug("Starting Portal detection...")
 
         # 首先尝试检测重定向（这是获取动态Portal URL的主要方式）
         needs_login, redirect_url = self.detect_captive_portal()
         if not needs_login:
-            self.logger.info("Network is already connected, no login required")
+            self.logger.debug("Network is already connected, no login required")
             return None
 
         if redirect_url:
@@ -289,7 +278,7 @@ class PortalDetector:
                 available, response_time = self.test_portal_availability(portal)
                 self.update_portal_score(portal, available, response_time)
                 if available:
-                    self.logger.info(f"Active Portal found: {portal}")
+                    self.logger.debug(f"Active Portal found: {portal}")
                     return portal
 
         # 如果有之前发现的Portal，尝试使用
@@ -301,9 +290,10 @@ class PortalDetector:
         # 返回评分最高的Portal
         best_portal = self.get_best_portal()
         if best_portal:
-            self.logger.info(f"Best Portal selected: {best_portal}")
+            self.logger.debug(f"Best Portal selected: {best_portal}")
         else:
-            self.logger.error("No available Portal found")
+            # 如果网络已连接，这不是错误，只是调试信息
+            self.logger.debug("No available Portal found")
 
         return best_portal
 

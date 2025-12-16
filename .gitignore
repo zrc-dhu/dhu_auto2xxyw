@@ -16,7 +16,7 @@ __pycache__/
 .Python
 build/
 develop-eggs/
-dist/
+deploy/
 downloads/
 eggs/
 .eggs/
@@ -43,6 +43,7 @@ ENV/
 *~
 
 # 测试
+tests/
 .pytest_cache/
 .coverage
 htmlcov/

@@ -11,9 +11,9 @@ import time
 import threading
 from typing import Callable, Optional, List
 from enum import Enum
-import logging
 
 from network_utils import NetworkChecker
+from common.logger_factory import LoggerFactory
 
 
 class NetworkStatus(Enum):
@@ -48,7 +48,8 @@ class NetworkWatcher:
         self.on_offline_callback = on_offline_callback
         self.on_online_callback = on_online_callback
 
-        self.logger = logging.getLogger(__name__)
+        # 使用统一日志工厂
+        self.logger = LoggerFactory.get_logger(__name__)
         
         # 初始化网络检测工具
         self.network_checker = NetworkChecker(timeout=5)
@@ -58,6 +59,9 @@ class NetworkWatcher:
         self.consecutive_failures = 0
         self.is_running = False
         self._monitor_thread: Optional[threading.Thread] = None
+        
+        # 记录是否已显示过网络连接成功提示
+        self._internet_success_shown = False
 
         # 自适应间隔
         self.adaptive_interval = check_interval
@@ -66,18 +70,28 @@ class NetworkWatcher:
 
     def check_connectivity(self, test_urls: Optional[List[str]] = None) -> bool:
         """
-        检查校园网连通性
-        使用与 portal_detector.py 相同的逻辑：只有访问 1.2.3.4 返回200才算是校园网连接成功
+        检查网络连通性
+        优先检查校园网连接，如果校园网未连接但有互联网，仍然认为是在线状态
 
         Args:
             test_urls: 测试URL列表（保留参数兼容性，但优先使用校园网专用检测）
 
         Returns:
-            是否在线（校园网连接成功）
+            是否在线（校园网连接成功或有互联网连接）
         """
-        # 使用统一的网络检测工具
-        is_online, status_code = self.network_checker.check_campus_network("http://1.2.3.4")
-        return is_online
+        # 首先检查校园网
+        is_campus_online, status_code = self.network_checker.check_campus_network("http://1.2.3.4")
+        if is_campus_online:
+            return True
+        
+        # 校园网未连接，检查是否有互联网连接
+        has_internet = self.network_checker.check_internet()
+        if has_internet:
+            # 有互联网说明网络正常，返回 True，但不在这里显示消息
+            return True
+        
+        # 完全断网
+        return False
 
     def _update_adaptive_interval(self, is_online: bool):
         """
@@ -112,7 +126,17 @@ class NetworkWatcher:
         old_status = self.current_status
         self.current_status = new_status
 
-        self.logger.info(f"Network status changed: {old_status.value} -> {new_status.value}")
+        self.logger.debug(f"Network status changed: {old_status.value} -> {new_status.value}")
+        
+        # 当状态变为 ONLINE 时，显示连接成功消息
+        if new_status == NetworkStatus.ONLINE:
+            if old_status == NetworkStatus.OFFLINE or not self._internet_success_shown:
+                self.logger.info("✅ Network already connected successfully")
+                self._internet_success_shown = True
+        
+        # 当状态变为 OFFLINE 时，重置标志
+        if new_status == NetworkStatus.OFFLINE:
+            self._internet_success_shown = False
 
         # 触发回调
         if new_status == NetworkStatus.OFFLINE and self.on_offline_callback:
@@ -129,8 +153,6 @@ class NetworkWatcher:
 
     def _monitor_loop(self):
         """监控循环"""
-        self.logger.info("Network monitoring started")
-
         while self.is_running:
             try:
                 # 检查网络连通性
@@ -174,8 +196,6 @@ class NetworkWatcher:
                 self.logger.error(f"Monitor loop exception: {e}")
                 time.sleep(self.check_interval)
 
-        self.logger.info("Network monitoring stopped")
-
     def start(self):
         """启动网络监控"""
         if self.is_running:
@@ -188,7 +208,7 @@ class NetworkWatcher:
         )
         self._monitor_thread.start()
 
-        self.logger.info("Network monitoring thread started")
+        self.logger.info("Network monitoring started")
 
     def stop(self):
         """停止网络监控"""

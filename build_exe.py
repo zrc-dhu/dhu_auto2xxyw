@@ -12,7 +12,7 @@ def build():
     
     # 清理之前的构建
     print("Cleaning previous builds...")
-    for path in ['build', 'dist']:
+    for path in ['build', 'deploy']:
         if Path(path).exists():
             try:
                 shutil.rmtree(path)
@@ -60,7 +60,7 @@ def build():
         
         # 工作目录
         '--workpath=build',
-        '--distpath=dist',
+        '--distpath=deploy',
         '--specpath=build',
     ])
     
